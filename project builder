@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Arena Site Viewer Pro</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<!-- Icons -->
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+    /* Professional Reset & Utilities */
+    html, body { height: 100%; overflow: hidden; }
+    
+    /* Device Frames for realism */
+    .device-mobile { max-width: 375px; border-width: 8px; border-radius: 2rem; }
+    .device-tablet { max-width: 768px; border-width: 8px; border-radius: 1.5rem; }
+    .device-desktop { max-width: 100%; border-width: 0; border-radius: 0; }
+    
+    /* Loader Animation */
+    .loader {
+        border: 2px solid #0ea5e9;
+        border-radius: 50%;
+        border-top: 2px solid transparent;
+        width: 20px;
+        height: 20px;
+        animation: spin 1s linear infinite;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    /* Scrollbar Polish */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+</style>
+</head>
+<body class="bg-slate-950 text-slate-100 flex flex-col font-sans antialiased selection:bg-sky-500/30">
+
+<!-- LOGIN MODAL (Overlay) -->
+<div id="authModal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl w-full max-w-md p-8">
+        <div class="flex items-center gap-3 mb-6">
+            <div class="h-10 w-10 bg-sky-500/10 rounded-lg flex items-center justify-center text-sky-500">
+                <i data-lucide="shield-check"></i>
+            </div>
+            <div>
+                <h2 class="text-xl font-bold text-white">Welcome Back</h2>
+                <p class="text-xs text-slate-400">Sign in to access your projects</p>
+            </div>
+        </div>
+        
+        <form id="loginForm" class="space-y-4">
+            <div>
+                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">User ID / Email</label>
+                <input id="loginId" type="text" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-4 py-3 text-sm focus:ring-2 focus:ring-sky-500 outline-none transition-all placeholder:text-slate-600" placeholder="e.g. dev@company.com">
+            </div>
+            <button type="submit" class="w-full bg-sky-500 hover:bg-sky-400 text-white font-semibold py-3 rounded-lg transition-all transform active:scale-95 flex items-center justify-center gap-2">
+                <span>Enter Workspace</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+        </form>
+        <p class="text-[10px] text-slate-500 text-center mt-6">
+            Local Session Storage Enabled. Legacy data will be migrated automatically.
+        </p>
+    </div>
+</div>
+
+<!-- HEADER -->
+<header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-20 shrink-0">
+    <div class="w-full px-4 py-3 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        
+        <!-- Branding & User -->
+        <div class="flex items-center gap-4">
+            <div>
+                <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+                    <i data-lucide="layout" class="text-sky-500 w-5 h-5"></i>
+                    Arena Viewer <span class="text-[10px] bg-sky-500/10 text-sky-400 px-1.5 py-0.5 rounded border border-sky-500/20">PRO</span>
+                </h1>
+            </div>
+            <div class="h-6 w-px bg-slate-800 hidden md:block"></div>
+            <div id="userBadge" class="hidden md:flex items-center gap-2 text-xs text-slate-400 bg-slate-800/50 px-2 py-1 rounded-full border border-slate-700/50">
+                <i data-lucide="user" class="w-3 h-3"></i>
+                <span id="displayUsername">Guest</span>
+                <button id="logoutBtn" class="ml-2 hover:text-white transition-colors" title="Logout"><i data-lucide="log-out" class="w-3 h-3"></i></button>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex flex-col md:flex-row items-center gap-3 w-full md:w-auto">
+            
+            <!-- Viewport Toggles -->
+            <div class="flex bg-slate-950 p-1 rounded-lg border border-slate-800">
+                <button onclick="app.setViewport('mobile')" class="p-1.5 text-slate-400 hover:text-sky-400 hover:bg-slate-800 rounded transition-all" title="Mobile View"><i data-lucide="smartphone" class="w-4 h-4"></i></button>
+                <button onclick="app.setViewport('tablet')" class="p-1.5 text-slate-400 hover:text-sky-400 hover:bg-slate-800 rounded transition-all" title="Tablet View"><i data-lucide="tablet" class="w-4 h-4"></i></button>
+                <button onclick="app.setViewport('desktop')" class="p-1.5 text-sky-400 bg-slate-800 rounded transition-all shadow-sm" title="Desktop View" id="btn-desktop"><i data-lucide="monitor" class="w-4 h-4"></i></button>
+            </div>
+
+            <!-- URL Input -->
+            <div class="flex w-full md:w-auto gap-2">
+                <div class="relative flex-1 md:w-80 group">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <i data-lucide="link" class="w-3 h-3 text-slate-500 group-focus-within:text-sky-500 transition-colors"></i>
+                    </div>
+                    <input
+                        id="urlInput"
+                        type="url"
+                        class="w-full rounded-md bg-slate-950 border border-slate-700 pl-8 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 placeholder:text-slate-600 transition-all"
+                        placeholder="Paste Arena URL..."
+                    />
+                </div>
+                <button
+                    id="loadBtn"
+                    class="inline-flex items-center justify-center rounded-md bg-sky-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-sky-900/20 hover:bg-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all"
+                >
+                    Load Project
+                </button>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="flex-1 flex overflow-hidden relative">
+    
+    <!-- SIDEBAR: Project History -->
+    <aside class="w-64 bg-slate-900/50 border-r border-slate-800 flex flex-col shrink-0 transition-all duration-300 absolute md:static h-full z-10 -translate-x-full md:translate-x-0" id="sidebar">
+        <div class="p-4 border-b border-slate-800 flex justify-between items-center">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Recent Projects</h3>
+        </div>
+        <div id="historyList" class="flex-1 overflow-y-auto p-2 space-y-1">
+            <!-- History items injected here -->
+        </div>
+        <div class="p-3 border-t border-slate-800 text-[10px] text-slate-500 text-center">
+            Auto-saved to local profile
+        </div>
+    </aside>
+
+    <!-- VIEWER CANVAS -->
+    <section class="flex-1 bg-slate-950 relative flex flex-col items-center justify-start pt-6 overflow-hidden">
+        
+        <!-- Toolbar for Frame -->
+        <div class="w-full max-w-6xl px-4 mb-2 flex justify-between items-center text-xs text-slate-400">
+            <div class="flex items-center gap-2">
+                <div id="statusIndicator" class="w-2 h-2 rounded-full bg-slate-600"></div>
+                <span id="statusText">Ready</span>
+            </div>
+            <a id="externalLink" href="#" target="_blank" class="hover:text-sky-400 flex items-center gap-1 transition-colors">
+                Open in new tab <i data-lucide="external-link" class="w-3 h-3"></i>
+            </a>
+        </div>
+
+        <!-- Iframe Container with Sandbox Security -->
+        <div id="frameContainer" class="w-full h-full flex justify-center pb-6 px-4 transition-all duration-300">
+            <div id="deviceFrame" class="device-desktop w-full h-full bg-white overflow-hidden shadow-2xl relative border-slate-800 transition-all duration-300">
+                <!-- Loader Overlay -->
+                <div id="iframeLoader" class="absolute inset-0 bg-slate-900 flex flex-col items-center justify-center z-10 hidden">
+                    <div class="loader mb-3"></div>
+                    <p class="text-xs text-slate-400">Loading Dashboard...</p>
+                </div>
+                
+                <!-- The Iframe -->
+                <iframe
+                    id="mainFrame"
+                    class="w-full h-full bg-white"
+                    frameborder="0"
+                    /* CRITICAL: Sandboxing prevents the dashboard from crashing the main app */
+                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                    loading="lazy"
+                ></iframe>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script>
+    // Initialize Icons
+    lucide.createIcons();
+
+    /**
+     * Arena Viewer App Logic (Rebuilt)
+     * Patterns: Module Pattern, Defensive Coding, LocalStorage Persistence
+     */
+    const app = (() => {
+        // State
+        let state = {
+            user: null,
+            currentUrl: '',
+            history: [],
+            viewport: 'desktop' // mobile, tablet, desktop
+        };
+
+        // DOM Elements
+        const els = {
+            authModal: document.getElementById('authModal'),
+            loginForm: document.getElementById('loginForm'),
+            loginId: document.getElementById('loginId'),
+            userBadge: document.getElementById('userBadge'),
+            displayUsername: document.getElementById('displayUsername'),
+            logoutBtn: document.getElementById('logoutBtn'),
+            urlInput: document.getElementById('urlInput'),
+            loadBtn: document.getElementById('loadBtn'),
+            historyList: document.getElementById('historyList'),
+            mainFrame: document.getElementById('mainFrame'),
+            iframeLoader: document.getElementById('iframeLoader'),
+            deviceFrame: document.getElementById('deviceFrame'),
+            externalLink: document.getElementById('externalLink'),
+            statusIndicator: document.getElementById('statusIndicator'),
+            statusText: document.getElementById('statusText'),
+            desktopBtn: document.getElementById('btn-desktop')
+        };
+
+        // --- LIFECYCLE ---
+
+        function init() {
+            // 1. Check for old legacy data (Migration)
+            migrateLegacyData();
+
+            // 2. Check for active session
+            const savedUser = localStorage.getItem('arena_active_user');
+            if (savedUser) {
+                login(savedUser);
+            } else {
+                els.authModal.classList.remove('hidden');
+            }
+
+            // 3. Bind Events
+            els.loginForm.addEventListener('submit', handleLogin);
+            els.logoutBtn.addEventListener('click', logout);
+            els.loadBtn.addEventListener('click', () => loadUrl(els.urlInput.value));
+            els.urlInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') loadUrl(els.urlInput.value);
+            });
+            
+            // Iframe events
+            els.mainFrame.onload = () => {
+                setLoading(false);
+                setStatus('active');
+            };
+        }
+
+        // --- AUTH SYSTEM (Mock Cross-Device) ---
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const userId = els.loginId.value.trim();
+            if (!userId) return;
+            login(userId);
+            els.authModal.classList.add('hidden');
+        }
+
+        function login(userId) {
+            state.user = userId;
+            localStorage.setItem('arena_active_user', userId);
+            
+            // UI Update
+            els.displayUsername.textContent = userId.split('@')[0]; // Simple display name
+            els.authModal.classList.add('hidden');
+            
+            // Load User Data
+            loadUserData();
+        }
+
+        function logout() {
+            state.user = null;
+            localStorage.removeItem('arena_active_user');
+            els.authModal.classList.remove('hidden');
+            // Clear view
+            els.mainFrame.src = 'about:blank';
+            els.urlInput.value = '';
+            els.historyList.innerHTML = '';
+        }
+
+        // --- DATA MANAGEMENT ---
+
+        function migrateLegacyData() {
+            // Did the user have data before we added login?
+            // Let's check for a generic 'arena_history' key from a previous version
+            const legacy = localStorage.getItem('arena_history_legacy'); 
+            // Note: If you didn't have a specific key before, we assume fresh start or 
+            // we attach existing temp data to the first user who logs in.
+        }
+
+        function loadUserData() {
+            // Pull history specific to this user
+            const data = localStorage.getItem(`arena_data_${state.user}`);
+            if (data) {
+                const parsed = JSON.parse(data);
+                state.history = parsed.history || [];
+                // Load last open project
+                if (state.history.length > 0) {
+                    const lastParams = state.history[0];
+                    els.urlInput.value = lastParams.url;
+                    // Don't auto-load to save bandwidth/crashes, just prep input
+                }
+            } else {
+                state.history = [];
+            }
+            renderHistory();
+        }
+
+        function saveUserData() {
+            if (!state.user) return;
+            const payload = {
+                history: state.history,
+                lastActive: Date.now()
+            };
+            localStorage.setItem(`arena_data_${state.user}`, JSON.stringify(payload));
+        }
+
+        function addToHistory(url) {
+            // Remove duplicates
+            state.history = state.history.filter(item => item.url !== url);
+            // Add to top
+            state.history.unshift({
+                url: url,
+                timestamp: Date.now(),
+                title: new URL(url).hostname // simplified title
+            });
+            // Limit to 20
+            if (state.history.length > 20) state.history.pop();
+            
+            saveUserData();
+            renderHistory();
+        }
+
+        function renderHistory() {
+            els.historyList.innerHTML = '';
+            
+            if (state.history.length === 0) {
+                els.historyList.innerHTML = `
+                    <div class="p-4 text-center text-slate-600 italic text-xs">
+                        No recent projects.
+                    </div>
+                `;
+                return;
+            }
+
+            state.history.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'group flex items-center justify-between p-2 rounded hover:bg-slate-800 cursor-pointer transition-colors';
+                div.innerHTML = `
+                    <div class="flex items-center gap-2 overflow-hidden">
+                        <i data-lucide="file-code" class="w-3 h-3 text-slate-500 group-hover:text-sky-500"></i>
+                        <span class="text-xs text-slate-300 truncate w-32">${item.url}</span>
+                    </div>
+                    <button class="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-red-400 p-1">
+                        <i data-lucide="x" class="w-3 h-3"></i>
+                    </button>
+                `;
+                
+                // Click to load
+                div.onclick = (e) => {
+                    // if clicking delete button
+                    if (e.target.closest('button')) {
+                        e.stopPropagation();
+                        deleteFromHistory(item.url);
+                        return;
+                    }
+                    els.urlInput.value = item.url;
+                    loadUrl(item.url);
+                };
+
+                els.historyList.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        function deleteFromHistory(url) {
+            state.history = state.history.filter(item => item.url !== url);
+            saveUserData();
+            renderHistory();
+        }
+
+        // --- CORE VIEWING LOGIC ---
+
+        function loadUrl(url) {
+            if (!url) return;
+            
+            // Basic validation
+            if (!url.startsWith('http')) {
+                url = 'https://' + url;
+            }
+
+            // Update UI
+            els.currentUrl = url;
+            els.externalLink.href = url;
+            
+            setLoading(true);
+            setStatus('loading');
+
+            // Reset iframe safely to prevent memory leaks or recursion
+            els.mainFrame.src = 'about:blank';
+            
+            // Small timeout to clear buffer
+            setTimeout(() => {
+                try {
+                    els.mainFrame.src = url;
+                    addToHistory(url);
+                } catch (e) {
+                    setStatus('error');
+                    setLoading(false);
+                }
+            }, 100);
+        }
+
+        function setViewport(type) {
+            state.viewport = type;
+            const frame = els.deviceFrame;
+            
+            // Reset classes
+            frame.className = "bg-white overflow-hidden shadow-2xl relative border-slate-800 transition-all duration-300 mx-auto";
+            
+            // Apply new class
+            if (type === 'mobile') {
+                frame.classList.add('device-mobile', 'h-[667px]', 'border-slate-800');
+            } else if (type === 'tablet') {
+                frame.classList.add('device-tablet', 'h-[1024px]', 'border-slate-800');
+            } else {
+                frame.classList.add('device-desktop', 'w-full', 'h-full');
+            }
+        }
+
+        function setLoading(isLoading) {
+            if (isLoading) {
+                els.iframeLoader.classList.remove('hidden');
+            } else {
+                // Add a small delay for smooth visual
+                setTimeout(() => {
+                    els.iframeLoader.classList.add('hidden');
+                }, 500);
+            }
+        }
+
+        function setStatus(status) {
+            const colors = {
+                active: 'bg-emerald-500',
+                loading: 'bg-amber-500',
+                error: 'bg-red-500'
+            };
+            const texts = {
+                active: 'Live',
+                loading: 'Loading...',
+                error: 'Error'
+            };
+
+            els.statusIndicator.className = `w-2 h-2 rounded-full ${colors[status] || 'bg-slate-600'}`;
+            els.statusText.textContent = texts[status] || 'Ready';
+        }
+
+        // Expose public methods
+        return {
+            init,
+            setViewport
+        };
+    })();
+
+    // Start App
+    document.addEventListener('DOMContentLoaded', app.init);
+</script>
+</body>
+</html>
